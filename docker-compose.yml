@@ -1,0 +1,40 @@
+services:
+  # Contenedor del Servidor Web (PHP + Apache)
+  web:
+    build: .
+    ports:
+      - "80:80"
+    volumes:
+      - ./:/var/www/html/
+    depends_on:
+      - db
+
+  # Contenedor de la Base de Datos (MySQL)
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password_super_segura
+      MYSQL_DATABASE: logistica
+      MYSQL_USER: logistica_user
+      MYSQL_PASSWORD: logistica_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  # Contenedor para ver la Base de Datos (phpMyAdmin)
+  phpmyadmin:
+    image: phpmyadmin:latest
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      - PMA_HOST=db
+      - PMA_ARBITRARY=1
+    depends_on:
+      - db
+
+# Sección de volúmenes (va hasta el final y solo lleva el nombre del volumen)
+volumes:
+  db_data:
