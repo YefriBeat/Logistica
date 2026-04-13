@@ -7,7 +7,7 @@ if (!isset($_SESSION['logueado']) || $_SESSION['logueado'] !== true) {
 }
 
 // 1. INCLUIR CONEXIÓN A BD
-include("conexiones/conexion.php");
+require_once 'includes/conexion.php';
 
 // 2. PARÁMETROS BASE DEL PROYECTO (Extraídos de tu PDF)
 $costo_base_optimo = 11540; 

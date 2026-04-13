@@ -7,7 +7,7 @@ if (!isset($_SESSION['logueado']) || $_SESSION['logueado'] !== true) {
 }
 
 // Incluir conexión a la base de datos
-include("conexiones/conexion.php");
+require_once 'includes/conexion.php';
 
 // Forzar la descarga del archivo como CSV (Excel)
 header('Content-Type: text/csv; charset=utf-8');

@@ -3,10 +3,11 @@
 session_start();
 
 if (!isset($_SESSION['logueado']) || $_SESSION['logueado'] !== true) {
-    
     header("Location: login.html");
-    exit(); 
+    exit();
 }
+
+require_once 'includes/csrf.php';
 ?>
 <!DOCTYPE html>
 <html class="light" lang="es"><head>
@@ -140,7 +141,7 @@ if (!isset($_SESSION['logueado']) || $_SESSION['logueado'] !== true) {
 <p class="text-xs text-on-surface-variant truncate">Administrador</p>
 </div>
 </div>
-<a href="./conexiones/logout.php" class="block text-center w-full py-2 bg-white rounded-lg text-xs font-bold text-primary shadow-sm hover:bg-primary-container transition-colors">Cerrar Sesión</a>
+<a href="acciones/auth.php?accion=logout" class="block text-center w-full py-2 bg-white rounded-lg text-xs font-bold text-primary shadow-sm hover:bg-primary-container transition-colors">Cerrar Sesión</a>
 </div>
 </aside>
 
@@ -177,7 +178,9 @@ if (!isset($_SESSION['logueado']) || $_SESSION['logueado'] !== true) {
 <h3 class="text-2xl font-bold text-on-surface headline-sm">Información del Cliente</h3>
 <p class="text-on-surface-variant body-md mt-1">Complete los detalles para registrar un nuevo aliado comercial en el ecosistema Logistica Sureste.</p>
 </div>
-<form class="p-8 space-y-8" action="conexiones/guardar_cliente.php" method="POST">
+<form class="p-8 space-y-8" action="acciones/clientes.php" method="POST">
+<?php echo csrf_field(); ?>
+<input type="hidden" name="accion" value="guardar">
 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
 <div class="space-y-2">
 <label class="text-sm font-semibold text-on-surface flex items-center gap-2">

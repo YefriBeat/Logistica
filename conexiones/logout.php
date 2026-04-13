@@ -1,12 +1,4 @@
 <?php
-
-session_start();
-
-
-session_unset();
-
-session_destroy();
-
-header("Location: ../login.html");
-exit(); 
-?>
+/** Stub de compatibilidad — redirige al nuevo manejador de autenticación. */
+header("Location: ../acciones/auth.php?accion=logout");
+exit();

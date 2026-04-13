@@ -1,13 +1,6 @@
 <?php
-session_start();
-
-if (!isset($_SESSION['logueado']) || $_SESSION['logueado'] !== true) {
-    header("Location: login.html");
-    exit(); 
-}
-
-// 1. Incluimos la conexión a la base de datos
-include("conexiones/conexion.php");
+require_once 'includes/auth.php';
+require_once 'includes/conexion.php';
 
 // 2. Consultamos el total de paquetes para el KPI principal
 $sql_count = "SELECT COUNT(*) as total FROM paquetes";
@@ -104,55 +97,11 @@ $h_act_z5 = $act_z5 > 0 ? min(100, max(5, ($act_z5 / $max_limite) * 100)) : 0;
         .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
     </style>
 </head>
-<body class="bg-surface text-on-surface">
-<aside class="fixed left-0 top-0 h-screen w-64 bg-slate-50 dark:bg-slate-900 flex flex-col p-4 z-50">
-<div class="mb-10 px-4">
-<h1 class="text-xl font-bold text-[#1B3A57] dark:text-white">Logistica Sureste</h1>
-<p class="text-xs font-medium text-slate-500 tracking-wider">Operando de manera eficiente</p>
-</div>
-<nav class="flex-1 space-y-1">
-<a class="flex items-center gap-3 p-3 text-[#1B3A57] dark:text-white font-bold bg-[#d9f2ff] dark:bg-blue-900/30 rounded-lg scale-95 active:scale-100 transition-all" href="dashboard.php">
-<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
-<span class="font-['Manrope'] text-sm font-medium">Dashboard</span>
-</a>
-<a class="flex items-center gap-3 p-3 text-slate-500 dark:text-slate-400 hover:bg-[#e7f6ff] dark:hover:bg-slate-800 rounded-lg scale-95 active:scale-100 transition-all" href="clientes.php">
-<span class="material-symbols-outlined" data-icon="group">group</span>
-<span class="font-['Manrope'] text-sm font-medium">Clientes</span>
-</a>
-<a class="flex items-center gap-3 p-3 text-slate-500 dark:text-slate-400 hover:bg-[#e7f6ff] dark:hover:bg-slate-800 rounded-lg scale-95 active:scale-100 transition-all" href="paquetes.php">
-<span class="material-symbols-outlined" data-icon="package_2">package_2</span>
-<span class="font-['Manrope'] text-sm font-medium">Paquetes</span>
-</a>
-<a class="flex items-center gap-3 p-3 text-slate-500 dark:text-slate-400 hover:bg-[#e7f6ff] dark:hover:bg-slate-800 rounded-lg scale-95 active:scale-100 transition-all" href="optimizacion.php">
-<span class="material-symbols-outlined" data-icon="leaderboard">leaderboard</span>
-<span class="font-['Manrope'] text-sm font-medium">Optimización</span>
-</a>
-<a class="flex items-center gap-3 p-3 text-slate-500 dark:text-slate-400 hover:bg-[#e7f6ff] dark:hover:bg-slate-800 rounded-lg scale-95 active:scale-100 transition-all" href="ruta_critica.php">
-<span class="material-symbols-outlined" data-icon="alt_route">alt_route</span>
-<span class="font-['Manrope'] text-sm font-medium">Ruta Crítica</span>
-</a>
-<a class="flex items-center gap-3 p-3 text-slate-500 dark:text-slate-400 hover:bg-[#e7f6ff] dark:hover:bg-slate-800 rounded-lg scale-95 active:scale-100 transition-all" href="arbol_decision.php">
-<span class="material-symbols-outlined" data-icon="account_tree">account_tree</span>
-<span class="font-['Manrope'] text-sm font-medium">Árboles de Decisión</span>
-</a>
-<a class="flex items-center gap-3 p-3 text-slate-500 dark:text-slate-400 hover:bg-[#e7f6ff] dark:hover:bg-slate-800 rounded-lg scale-95 active:scale-100 transition-all" href="simulacion.php">
-<span class="material-symbols-outlined" data-icon="precision_manufacturing">precision_manufacturing</span>
-<span class="font-['Manrope'] text-sm font-medium">Simulación</span>
-</a>
-</nav>
-<div class="mt-auto p-4 bg-surface-container rounded-xl border border-outline-variant/10">
-<div class="flex items-center gap-3 mb-3">
-<img class="h-10 w-10 rounded-full object-cover" data-alt="Portrait of a logistics coordinator" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQZKzu2nIr-jzjFnGtA_31tVOuLZZa3x0bJZg&s"/>
-<div class="overflow-hidden">
-<p class="text-sm font-bold text-on-surface truncate"><?php echo htmlspecialchars($_SESSION['usuario_email']); ?></p>
-<p class="text-xs text-on-surface-variant truncate">Administrador</p>
-</div>
-</div>
-<a href="./conexiones/logout.php" class="block text-center w-full py-2 bg-white rounded-lg text-xs font-bold text-primary shadow-sm hover:bg-primary-container transition-colors">Cerrar Sesión</a>
-</div>
-</aside>
+<?php $activePage = 'dashboard'; ?>
+<body class="bg-surface text-on-surface flex min-h-screen">
+<?php require_once 'includes/sidebar.php'; ?>
 
-<main class="ml-64 min-h-screen">
+<main class="flex-1 ml-64 min-h-screen">
 <header class="h-16 flex items-center justify-between px-8 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 border-b border-slate-100 dark:border-slate-800 shadow-sm dark:shadow-none">
 <div class="flex items-center gap-4 flex-1">
 <div class="relative w-96 max-w-full">
@@ -305,8 +254,8 @@ $h_act_z5 = $act_z5 > 0 ? min(100, max(5, ($act_z5 / $max_limite) * 100)) : 0;
 <section class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/10 overflow-hidden">
 <div class="px-6 py-5 flex justify-between items-center border-b border-surface-container-low">
 <h3 class="text-lg font-bold text-on-surface">Envíos Recientes (Tiempo Real)</h3>
-<a href="paquetes.php" class="text-sm font-bold text-primary hover:underline transition-all flex items-center gap-1">
-    Ver todo el historial <span class="material-symbols-outlined text-sm" data-icon="arrow_forward">arrow_forward</span>
+<a href="/views/paquetes/index.php" class="text-sm font-bold text-primary hover:underline transition-all flex items-center gap-1">
+    Ver todo el historial <span class="material-symbols-outlined text-sm">arrow_forward</span>
 </a>
 </div>
 <div class="overflow-x-auto">
@@ -371,10 +320,14 @@ if ($resultado_recientes->num_rows > 0) {
 </div>
 </main>
 
-<div class="fixed bottom-8 right-8 z-50">
-<a href="#" class="bg-gradient-to-br from-primary to-primary-dim text-on-primary h-14 px-6 rounded-full shadow-2xl flex items-center gap-3 scale-100 hover:scale-105 active:scale-95 transition-all">
-<span class="material-symbols-outlined" data-icon="add_road">add_road</span>
-<span class="font-bold text-sm tracking-wide">Optimizar Ruta</span>
-</a>
+<div class="fixed bottom-8 right-8 z-50 flex flex-col gap-3 items-end">
+    <a href="/views/rutas/index.php" class="bg-gradient-to-br from-primary to-primary-dim text-on-primary h-14 px-6 rounded-full shadow-2xl flex items-center gap-3 hover:scale-105 active:scale-95 transition-all">
+        <span class="material-symbols-outlined">route</span>
+        <span class="font-bold text-sm tracking-wide">Asignar Rutas</span>
+    </a>
+    <a href="/views/io/optimizacion.php" class="bg-tertiary text-on-tertiary h-12 px-5 rounded-full shadow-xl flex items-center gap-2 hover:scale-105 active:scale-95 transition-all">
+        <span class="material-symbols-outlined text-sm">leaderboard</span>
+        <span class="font-bold text-xs tracking-wide">Optimización IO</span>
+    </a>
 </div>
 </body></html>

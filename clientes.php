@@ -7,7 +7,7 @@ if (!isset($_SESSION['logueado']) || $_SESSION['logueado'] !== true) {
 }
 
 // 1. Incluimos la conexión a la base de datos
-include("conexiones/conexion.php");
+require_once 'includes/conexion.php';
 
 // 2. Consultamos los clientes de la base de datos
 $sql_clientes = "SELECT * FROM clientes ORDER BY id DESC";
@@ -156,7 +156,7 @@ $total_clientes = $fila_count['total'];
 <p class="text-xs text-on-surface-variant truncate">Administrador</p>
 </div>
 </div>
-<a href="./conexiones/logout.php" class="block text-center w-full py-2 bg-white rounded-lg text-xs font-bold text-primary shadow-sm hover:bg-primary-container transition-colors">Cerrar Sesión</a>
+<a href="acciones/auth.php?accion=logout" class="block text-center w-full py-2 bg-white rounded-lg text-xs font-bold text-primary shadow-sm hover:bg-primary-container transition-colors">Cerrar Sesión</a>
 </div>
 </aside>
 
@@ -326,11 +326,11 @@ if ($resultado_clientes->num_rows > 0) {
                     </div>
                 </td>
                 <td class="px-8 py-5 text-right">
-                    <a href="conexiones/editar_cliente.php?id='.$row['id'].'" class="p-2 text-on-surface-variant hover:bg-surface-container hover:text-primary hover:shadow-sm rounded-lg transition-all opacity-0 group-hover:opacity-100 inline-block">
+                    <a href="acciones/clientes.php?accion=editar&id='.$row['id'].'" class="p-2 text-on-surface-variant hover:bg-surface-container hover:text-primary hover:shadow-sm rounded-lg transition-all opacity-0 group-hover:opacity-100 inline-block">
                         <span class="material-symbols-outlined">edit</span>
                     </a>
-                    
-                    <a href="conexiones/eliminar_cliente.php?id='.$row['id'].'" onclick="return confirm(\'¿Estás seguro de que deseas eliminar al cliente '.htmlspecialchars($row['cliente']).'?\');" class="p-2 text-on-surface-variant hover:bg-error-container hover:text-error hover:shadow-sm rounded-lg transition-all opacity-0 group-hover:opacity-100 ml-2 inline-block">
+
+                    <a href="acciones/clientes.php?accion=eliminar&id='.$row['id'].'" onclick="return confirm(\'¿Estás seguro de eliminar a '.htmlspecialchars($row['cliente']).'?\');" class="p-2 text-on-surface-variant hover:bg-error-container hover:text-error hover:shadow-sm rounded-lg transition-all opacity-0 group-hover:opacity-100 ml-2 inline-block">
                         <span class="material-symbols-outlined">delete</span>
                     </a>
                 </td>

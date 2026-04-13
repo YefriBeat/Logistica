@@ -160,7 +160,7 @@ if ($vme_he >= $vme_t7) {
                 <p class="text-xs text-on-surface-variant truncate">Administrador</p>
             </div>
         </div>
-        <a href="./conexiones/logout.php" class="block text-center w-full py-2 bg-white rounded-lg text-xs font-bold text-primary shadow-sm hover:bg-primary-container transition-colors">Cerrar Sesión</a>
+        <a href="acciones/auth.php?accion=logout" class="block text-center w-full py-2 bg-white rounded-lg text-xs font-bold text-primary shadow-sm hover:bg-primary-container transition-colors">Cerrar Sesión</a>
     </div>
 </aside>
 

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/jorge/.claude/projects/c--Users-jorge-OneDrive-Documents-p-gina-IO-ordinario-Logistica/memory/**)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\jorge\\OneDrive\\Documents\\página_IO_ordinario\\Logistica\\views",
+      "c:\\Users\\jorge\\.claude\\projects\\c--Users-jorge-OneDrive-Documents-p-gina-IO-ordinario-Logistica\\memory"
+    ]
+  }
+}
