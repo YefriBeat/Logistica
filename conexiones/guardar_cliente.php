@@ -1,4 +1,4 @@
 <?php
-/** Stub — redirige a acciones/clientes.php (accion=guardar via POST). */
+/** Stub — redirige a actions/clientes.php (accion=guardar via POST). */
 $_POST['accion'] = 'guardar';
-require_once __DIR__ . '/../acciones/clientes.php';
+require_once __DIR__ . '/../actions/clientes.php';

@@ -37,17 +37,16 @@ function sideNavItem(string $href, string $icon, string $label, string $key, str
     <!-- Navegación -->
     <nav class="flex-1 space-y-1 overflow-y-auto no-scrollbar">
         <p class="text-[10px] font-bold uppercase text-slate-400 tracking-widest px-4 mb-2">Principal</p>
-        <?php echo sideNavItem('/dashboard.php',                'dashboard',         'Dashboard',             'dashboard',    $activePage); ?>
+        <?php echo sideNavItem('/pages/dashboard.php',                'dashboard',         'Dashboard',             'dashboard',    $activePage); ?>
         <?php echo sideNavItem('/views/clientes/index.php',    'group',              'Clientes',              'clientes',     $activePage); ?>
-        <?php echo sideNavItem('/views/paquetes/index.php',    'package_2',          'Paquetes',              'paquetes',     $activePage); ?>
+        <?php echo sideNavItem('/views/paquetes/index_consolidated.php',    'package_2',          'Paquetes',              'paquetes',     $activePage); ?>
         <?php echo sideNavItem('/views/rutas/index.php',       'route',              'Asignación de Rutas',   'rutas',        $activePage); ?>
+        <?php echo sideNavItem('/views/monitoreo/index.php',   'local_shipping',     'Monitoreo de Flota',    'monitoreo',    $activePage); ?>
 
         <p class="text-[10px] font-bold uppercase text-slate-400 tracking-widest px-4 mb-2 mt-4">Investigación de Operaciones</p>
-        <?php echo sideNavItem('/views/io/optimizacion.php',   'leaderboard',        'Optimización IO',       'optimizacion', $activePage); ?>
         <?php echo sideNavItem('/views/io/flota.php',          'local_shipping',     'Flota & Ruta Crítica',  'flota',        $activePage); ?>
         <?php echo sideNavItem('/views/io/arbol.php',          'account_tree',       'Árbol de Decisión',     'arbol',        $activePage); ?>
         <?php echo sideNavItem('/views/io/redes.php',          'hub',                'Análisis de Redes',     'redes',        $activePage); ?>
-        <?php echo sideNavItem('/views/io/simulacion.php',     'science',            'Simulación MC',         'simulacion',   $activePage); ?>
     </nav>
 
     <!-- Usuario -->
@@ -67,3 +66,6 @@ function sideNavItem(string $href, string $icon, string $label, string $key, str
         </a>
     </div>
 </aside>
+<!-- Global toast container + script (available in all pages via sidebar include) -->
+<div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2" aria-live="polite"></div>
+<script src="/assets/js/toast.js"></script>

@@ -16,9 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar') {
     csrf_verify();
 
     $id_cliente  = (int)($_POST['id_cliente']  ?? 0);
+    $destinatario= trim($_POST['destinatario'] ?? '');
     $remitente   = trim($_POST['remitente']    ?? '');
-    $peso        = (float)($_POST['peso']      ?? 0);
-    $cantidad    = (int)($_POST['cantidad']    ?? 1);
+    $cantidad_paquetes    = (int)($_POST['cantidad_paquetes']    ?? 1);
     $servicio    = trim($_POST['servicio']     ?? 'ESTÁNDAR');
     $fecha_limite= trim($_POST['fecha_limite'] ?? '');
     $rastreo     = trim($_POST['rastreo']      ?? '');
@@ -26,16 +26,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar') {
     // Validaciones básicas
     $errores = [];
     if ($id_cliente <= 0)      $errores[] = 'Debe seleccionar un cliente destinatario.';
+    if (empty($destinatario))  $errores[] = 'El destinatario es obligatorio.';
     if (empty($remitente))     $errores[] = 'El remitente es obligatorio.';
-    if ($peso <= 0)            $errores[] = 'El peso debe ser mayor a 0.';
-    if ($cantidad < 1)         $errores[] = 'La cantidad mínima es 1 paquete.';
-    if ($cantidad > 500)       $errores[] = 'La cantidad máxima por envío es 500 paquetes.';
+    if ($cantidad_paquetes < 1)         $errores[] = 'La cantidad mínima es 1 paquete.';
     if (empty($fecha_limite))  $errores[] = 'La fecha límite de entrega es obligatoria.';
     elseif (strtotime($fecha_limite) < strtotime('today')) $errores[] = 'La fecha límite no puede ser en el pasado.';
 
     if (!empty($errores)) {
-        $msg = addslashes(implode('\n', $errores));
-        echo "<script>alert('{$msg}'); history.back();</script>"; exit();
+        $msg = implode('; ', $errores);
+        header('Location: /views/paquetes/index_consolidated.php?error=' . urlencode($msg));
+        exit();
     }
 
     // Obtener datos del cliente (zona y nombre)
@@ -46,18 +46,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar') {
     $stmt->close();
 
     if (!$cli) {
-        echo "<script>alert('Cliente no encontrado.'); history.back();</script>"; exit();
+        $msg = 'Cliente no encontrado.';
+        header('Location: /views/paquetes/index_consolidated.php?error=' . urlencode($msg));
+        exit();
     }
 
-    $destinatario = $cli['cliente'];
-    $zona         = $cli['zona'];
+    $zona = $cli['zona'];
 
     // Validar demanda semanal: cantidad actual + nueva cantidad <= demanda_semanal
     $stmt = $conn->prepare(
         "SELECT z.demanda_semanal,
-                COALESCE(SUM(p.cantidad), 0) as ocupado
+            COALESCE(SUM(p.cantidad_paquetes), 0) as ocupado
          FROM zonas z
-         LEFT JOIN paquetes p ON p.zona = z.nombre AND p.estado != 'Entregado'
+         LEFT JOIN paquetes p ON p.zona = z.nombre AND p.estado = 'En Almacén'
          WHERE z.nombre = ?
          GROUP BY z.id, z.demanda_semanal"
     );
@@ -68,9 +69,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar') {
 
     if ($demanda_row) {
         $disponible = (int)$demanda_row['demanda_semanal'] - (int)$demanda_row['ocupado'];
-        if ($cantidad > $disponible) {
-            $msg = addslashes("Capacidad insuficiente en {$zona}. Disponible: {$disponible} paquetes (demanda {$demanda_row['demanda_semanal']} — ocupado {$demanda_row['ocupado']}).");
-            echo "<script>alert('{$msg}'); history.back();</script>"; exit();
+        if ($cantidad_paquetes > $disponible) {
+            $msg = "Capacidad insuficiente en {$zona}. Disponible: {$disponible} paquetes (demanda {$demanda_row['demanda_semanal']} — ocupado {$demanda_row['ocupado']}).";
+    // Validación por Centro: verificar capacidad total vs ocupado en ese centro
+            header('Location: /views/paquetes/index_consolidated.php?error=' . urlencode($msg));
+            exit();
         }
     }
 
@@ -92,20 +95,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar') {
     $id_centro = $centro_row ? (int)$centro_row['id'] : null;
     $estado    = 'En Almacén';
 
+    // INSERT sin peso — solo cantidad_paquetes
     $stmt = $conn->prepare(
-        "INSERT INTO paquetes (id_cliente, id_centro, remitente, destinatario, peso, cantidad, zona, rastreo, servicio, estado, fecha_limite)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO paquetes (id_cliente, id_centro, remitente, destinatario, cantidad_paquetes, zona, rastreo, servicio, estado, fecha_limite)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
-    $stmt->bind_param("iissdiissss", $id_cliente, $id_centro, $remitente, $destinatario, $peso, $cantidad, $zona, $rastreo, $servicio, $estado, $fecha_limite);
+    $stmt->bind_param("iississsss", $id_cliente, $id_centro, $remitente, $destinatario, $cantidad_paquetes, $zona, $rastreo, $servicio, $estado, $fecha_limite);
 
     if ($stmt->execute()) {
         $stmt->close();
-        header("Location: /views/paquetes/index.php?ok=" . urlencode($rastreo));
+        header("Location: /views/paquetes/index_consolidated.php?ok=rastreo");
         exit();
     } else {
-        $err = addslashes($stmt->error);
-        echo "<script>alert('Error al registrar: {$err}'); history.back();</script>";
+        $err = $stmt->error;
+        header('Location: /views/paquetes/index_consolidated.php?error=' . urlencode('Error al registrar: ' . $err));
         $stmt->close();
+        exit();
     }
     exit();
 }
@@ -122,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'estado') {
         $stmt->execute();
         $stmt->close();
     }
-    header("Location: /views/paquetes/index.php?ok=estado");
+    header("Location: /views/paquetes/index_consolidated.php?ok=estado");
     exit();
 }
 

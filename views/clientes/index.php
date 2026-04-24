@@ -60,7 +60,7 @@ require_once __DIR__ . '/../../includes/head.php';
             <p class="text-on-surface-variant mt-1">Directorio de clientes registrados en el sistema.</p>
         </div>
         <div class="flex items-center gap-3">
-            <a href="/exportar_reporte.php" class="flex items-center gap-2 px-4 py-2 bg-surface-container-lowest border border-outline-variant/20 rounded-xl text-sm font-medium hover:bg-surface-container transition-colors">
+            <a href="/pages/exportar_reporte.php" class="flex items-center gap-2 px-4 py-2 bg-surface-container-lowest border border-outline-variant/20 rounded-xl text-sm font-medium hover:bg-surface-container transition-colors">
                 <span class="material-symbols-outlined text-sm">download</span> Exportar CSV
             </a>
         </div>

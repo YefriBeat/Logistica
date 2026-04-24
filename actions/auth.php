@@ -47,7 +47,7 @@ if ($result->num_rows > 0) {
         $_SESSION['usuario_nombre'] = htmlspecialchars($row['nombre'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
         $_SESSION['usuario_id']     = (int)$row['id'];
         $stmt->close();
-        header("Location: /dashboard.php");
+        header("Location: /pages/dashboard.php");
         exit();
     }
 }

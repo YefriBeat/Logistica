@@ -50,12 +50,13 @@ foreach($actos as $id=>$a){
 
 // ── Datos de flota desde BD ───────────────────────────────────────────────────
 $camiones = $conn->query(
-    "SELECT ca.id_camion, ca.capacidad, ca.estado, ca.ruta_asignada, ca.id_ruta,
+    "SELECT ca.id_camion, ca.capacidad, ca.estado,
             ce.codigo as centro_codigo, ce.nombre as centro_nombre,
             r.nombre as ruta_nombre, r.distancia_km
      FROM camiones ca
      LEFT JOIN centros ce ON ce.id = ca.id_centro
-     LEFT JOIN rutas r    ON r.id  = ca.id_ruta
+     LEFT JOIN envios e ON ca.id_camion = e.id_camion AND e.estado = 'En Tránsito'
+     LEFT JOIN rutas r ON e.id_ruta = r.id
      ORDER BY ce.codigo, ca.capacidad DESC"
 )->fetch_all(MYSQLI_ASSOC);
 
@@ -63,7 +64,7 @@ $activos    = count(array_filter($camiones, fn($c)=>$c['estado']==='En Ruta'));
 $libres     = count(array_filter($camiones, fn($c)=>$c['estado']==='En Espera'));
 $mantenimiento = count(array_filter($camiones, fn($c)=>$c['estado']==='Mantenimiento'));
 
-$pageTitle  = 'Flota & Ruta Crítica';
+$pageTitle  = 'Ruta Crítica';
 $activePage = 'flota';
 require_once __DIR__ . '/../../includes/head.php';
 ?>
@@ -74,7 +75,7 @@ require_once __DIR__ . '/../../includes/head.php';
 <header class="h-16 flex items-center justify-between px-8 bg-white/80 backdrop-blur-md sticky top-0 z-40 border-b border-slate-100 shadow-sm">
     <div>
         <h1 class="text-lg font-bold text-on-surface">Flota & Ruta Crítica</h1>
-        <p class="text-xs text-on-surface-variant">Red PERT/CPM — Distribución semanal de <?php echo array_sum(array_column($camiones,'capacidad')); ?> paquetes</p>
+        <p class="text-xs text-on-surface-variant">Red PERT/CPM — Distribución aproximada semanal de <?php echo array_sum(array_column($camiones,'capacidad')); ?> paquetes</p>
     </div>
     <div class="flex items-center gap-3">
         <div class="flex items-center gap-2 px-4 py-2 bg-error-container rounded-xl">
@@ -87,86 +88,39 @@ require_once __DIR__ . '/../../includes/head.php';
 <div class="p-8 flex-1 space-y-8">
 
     <div>
-        <h2 class="text-3xl font-extrabold text-on-surface">Gestión de Flota y Red PERT/CPM</h2>
-        <p class="text-on-surface-variant mt-1">Seguimiento de camiones y análisis de la ruta crítica del proceso de distribución.</p>
+        <h2 class="text-3xl font-extrabold text-on-surface">Gestión de Red PERT/CPM</h2>
+        <p class="text-on-surface-variant mt-1">Análisis de la ruta crítica del proceso de distribución.</p>
     </div>
 
-    <!-- KPIs Flota -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
-            <p class="text-xs font-bold uppercase tracking-widest text-emerald-700">Disponibles</p>
-            <h3 class="text-4xl font-black text-emerald-600 mt-2"><?php echo $libres; ?></h3>
-            <p class="text-xs text-emerald-500 mt-1">camiones en espera</p>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-error-container rounded-2xl p-6 border border-error/20">
+            <p class="text-xs font-bold uppercase tracking-widest text-on-error-container">Tiempo Total del Ciclo</p>
+            <h3 class="text-5xl font-black text-error mt-2"><?php echo $proj_dur; ?> <span class="text-2xl font-bold">días</span></h3>
+            <p class="text-sm text-on-error-container/80 mt-2">Duración mínima estimada del proyecto</p>
         </div>
-        <div class="bg-tertiary-container rounded-2xl p-5">
-            <p class="text-xs font-bold uppercase tracking-widest text-tertiary">En Ruta</p>
-            <h3 class="text-4xl font-black text-tertiary mt-2"><?php echo $activos; ?></h3>
-            <p class="text-xs text-on-tertiary-container mt-1">camiones activos</p>
+        <div class="bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/20 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Actividades Críticas</p>
+            <h3 class="text-5xl font-black text-primary mt-2"><?php echo count($ruta_critica); ?></h3>
+            <p class="text-sm text-on-surface-variant mt-2">Tareas con cero margen de holgura</p>
         </div>
-        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5">
-            <p class="text-xs font-bold uppercase tracking-widest text-amber-700">Mantenimiento</p>
-            <h3 class="text-4xl font-black text-amber-600 mt-2"><?php echo $mantenimiento; ?></h3>
-            <p class="text-xs text-amber-500 mt-1">fuera de servicio</p>
-        </div>
-        <div class="bg-error-container rounded-2xl p-5">
-            <p class="text-xs font-bold uppercase tracking-widest text-on-error-container">Ruta Crítica</p>
-            <h3 class="text-4xl font-black text-on-error-container mt-2"><?php echo $proj_dur; ?> d</h3>
-            <p class="text-xs text-on-error-container/70 mt-1"><?php echo count($ruta_critica); ?> actividades críticas</p>
+        <div class="bg-amber-50 rounded-2xl p-6 border border-amber-200">
+            <p class="text-xs font-bold uppercase tracking-widest text-amber-800">Tareas Flexibles</p>
+            <h3 class="text-5xl font-black text-amber-600 mt-2"><?php echo count($actividades) - count($ruta_critica); ?></h3>
+            <p class="text-sm text-amber-700/80 mt-2">Tareas con holgura para reasignar recursos</p>
         </div>
     </div>
 
-    <!-- Tabla de flota -->
-    <section class="bg-surface-container-lowest rounded-3xl border border-outline-variant/10 shadow-sm overflow-hidden">
-        <div class="p-6 border-b border-surface-container">
-            <h3 class="text-lg font-extrabold text-on-surface">Estado de la Flota</h3>
-            <p class="text-xs text-on-surface-variant">Para asignar rutas, ve a <a href="/views/rutas/index.php" class="text-primary font-bold hover:underline">Asignación de Rutas</a>.</p>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead class="bg-secondary text-on-secondary text-[10px] font-bold uppercase tracking-widest">
-                    <tr>
-                        <th class="px-6 py-4">Camión</th>
-                        <th class="px-6 py-4">Centro Base</th>
-                        <th class="px-6 py-4">Capacidad</th>
-                        <th class="px-6 py-4">Estado</th>
-                        <th class="px-6 py-4">Ruta Asignada</th>
-                        <th class="px-6 py-4">Distancia</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-surface-container">
-                <?php foreach ($camiones as $cam):
-                    $st_dot = ['En Espera'=>'bg-emerald-400','En Ruta'=>'bg-tertiary animate-pulse','Mantenimiento'=>'bg-error'][$cam['estado']] ?? 'bg-slate-400';
-                    $st_txt = ['En Espera'=>'text-emerald-700','En Ruta'=>'text-tertiary','Mantenimiento'=>'text-error'][$cam['estado']] ?? 'text-slate-600';
-                ?>
-                <tr class="hover:bg-surface-container-low transition-colors">
-                    <td class="px-6 py-4">
-                        <span class="text-sm font-bold text-on-surface font-mono"><?php echo htmlspecialchars($cam['id_camion']); ?></span>
-                    </td>
-                    <td class="px-6 py-4">
-                        <span class="text-sm font-medium text-on-surface"><?php echo htmlspecialchars($cam['centro_codigo'] . ' — ' . $cam['centro_nombre']); ?></span>
-                    </td>
-                    <td class="px-6 py-4">
-                        <span class="text-sm font-bold text-on-surface"><?php echo $cam['capacidad']; ?> paq.</span>
-                    </td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full <?php echo $st_dot; ?>"></span>
-                            <span class="text-xs font-bold <?php echo $st_txt; ?>"><?php echo htmlspecialchars($cam['estado']); ?></span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-sm text-on-surface-variant"><?php echo htmlspecialchars($cam['ruta_nombre'] ?? $cam['ruta_asignada'] ?? 'Sin asignar'); ?></td>
-                    <td class="px-6 py-4 text-sm text-on-surface-variant">
-                        <?php echo $cam['distancia_km'] ? number_format($cam['distancia_km'],1).' km' : '—'; ?>
-                    </td>
-                </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </section>
+    <div class="flex border-b border-outline-variant/30 mb-6">
+        <button onclick="switchTab('pert')" id="btn-pert" class="px-6 py-3 text-sm font-bold text-primary border-b-2 border-primary transition-all">
+            <span class="flex items-center gap-2"><span class="material-symbols-outlined text-lg">table_chart</span> Tabla PERT/CPM</span>
+        </button>
+        <button onclick="switchTab('gantt')" id="btn-gantt" class="px-6 py-3 text-sm font-bold text-on-surface-variant border-b-2 border-transparent hover:text-on-surface transition-all">
+            <span class="flex items-center gap-2"><span class="material-symbols-outlined text-lg">bar_chart</span> Diagrama de Gantt</span>
+        </button>
+    </div>
 
-    <!-- Diagrama PERT/CPM -->
-    <section class="bg-surface-container-lowest rounded-3xl border border-outline-variant/10 shadow-sm overflow-hidden">
+    <div id="tab-pert">
+        <section class="bg-surface-container-lowest rounded-3xl border border-outline-variant/10 shadow-sm overflow-hidden">
         <div class="p-6 border-b border-surface-container flex justify-between items-start">
             <div>
                 <h3 class="text-lg font-extrabold text-on-surface">Red PERT/CPM — Proceso de Distribución Semanal</h3>
@@ -230,8 +184,10 @@ require_once __DIR__ . '/../../includes/head.php';
             </p>
         </div>
     </section>
+    </div>
 
     <!-- Diagrama de Gantt visual -->
+    <div id="tab-gantt" class="hidden">
     <section class="bg-surface-container-lowest rounded-3xl border border-outline-variant/10 shadow-sm overflow-hidden">
         <div class="p-6 border-b border-surface-container">
             <h3 class="text-lg font-extrabold text-on-surface">Diagrama de Gantt</h3>
@@ -279,10 +235,31 @@ require_once __DIR__ . '/../../includes/head.php';
             </div>
         </div>
     </section>
+    </div>
 
 </div>
 
 <footer class="p-6 text-center text-xs text-on-surface-variant opacity-60">© 2026 Logistica Sureste — v3.0.0</footer>
 </main>
+<script>
+    function switchTab(tabName) {
+        const tabPert = document.getElementById('tab-pert');
+        const tabGantt = document.getElementById('tab-gantt');
+        const btnPert = document.getElementById('btn-pert');
+        const btnGantt = document.getElementById('btn-gantt');
+
+        if (tabName === 'pert') {
+            tabPert.classList.remove('hidden');
+            tabGantt.classList.add('hidden');
+            btnPert.className = "px-6 py-3 text-sm font-bold text-primary border-b-2 border-primary transition-all";
+            btnGantt.className = "px-6 py-3 text-sm font-bold text-on-surface-variant border-b-2 border-transparent hover:text-on-surface transition-all";
+        } else {
+            tabPert.classList.add('hidden');
+            tabGantt.classList.remove('hidden');
+            btnGantt.className = "px-6 py-3 text-sm font-bold text-primary border-b-2 border-primary transition-all";
+            btnPert.className = "px-6 py-3 text-sm font-bold text-on-surface-variant border-b-2 border-transparent hover:text-on-surface transition-all";
+        }
+    }
+</script>
 </body>
 </html>

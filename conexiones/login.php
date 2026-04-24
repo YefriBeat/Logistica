@@ -6,7 +6,7 @@
 session_start();
 session_regenerate_id(true); // Prevenir session fixation
 
-include("conexion.php");
+require_once __DIR__ . '/conexion.php';
 
 // Solo procesar si viene por POST
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
@@ -38,7 +38,7 @@ if ($result->num_rows > 0) {
         $_SESSION['usuario_nombre']= htmlspecialchars($row['nombre'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
         $_SESSION['usuario_id']    = (int)$row['id'];
         $stmt->close();
-        header("Location: ../dashboard.php");
+        header("Location: ../pages/dashboard.php");
         exit();
     }
 }

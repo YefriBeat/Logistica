@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'editar') {
 <main class="flex-1 ml-64 flex flex-col min-h-screen">
 <header class="h-16 flex items-center justify-between px-8 bg-white/80 backdrop-blur-md sticky top-0 z-40 border-b border-slate-100 shadow-sm">
     <nav class="flex items-center gap-2 text-xs font-medium text-on-surface-variant">
-        <a class="hover:text-primary" href="/dashboard.php">Dashboard</a>
+        <a class="hover:text-primary" href="/pages/dashboard.php">Dashboard</a>
         <span class="material-symbols-outlined text-sm">chevron_right</span>
         <a class="hover:text-primary" href="/views/clientes/index.php">Clientes</a>
         <span class="material-symbols-outlined text-sm">chevron_right</span>

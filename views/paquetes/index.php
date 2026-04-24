@@ -15,10 +15,10 @@ $clientes_arr = $conn->query(
 
 // ── Demanda semanal por zona (para validación JS) ────────────────────────────
 $demanda_zonas = $conn->query(
-    "SELECT z.nombre, z.demanda_semanal,
-            COALESCE(SUM(p.cantidad), 0) as ocupado
+        "SELECT z.nombre, z.demanda_semanal,
+            COALESCE(SUM(p.cantidad_paquetes), 0) as ocupado
      FROM zonas z
-     LEFT JOIN paquetes p ON p.zona = z.nombre AND p.estado != 'Entregado'
+     LEFT JOIN paquetes p ON p.zona = z.nombre AND p.estado = 'En Almacén'
      GROUP BY z.id, z.nombre, z.demanda_semanal
      ORDER BY z.nombre"
 )->fetch_all(MYSQLI_ASSOC);
@@ -35,8 +35,8 @@ foreach ($demanda_zonas as $d) {
 
 // ── Inventario en almacén por centro ────────────────────────────────────────
 $inventario_centros = $conn->query(
-    "SELECT ce.codigo, ce.nombre as centro_nombre, ce.capacidad_semanal,
-            COALESCE(SUM(p.cantidad), 0) as paquetes_almacen
+        "SELECT ce.codigo, ce.nombre as centro_nombre, ce.capacidad_semanal,
+            COALESCE(SUM(p.cantidad_paquetes), 0) as paquetes_almacen
      FROM centros ce
      LEFT JOIN paquetes p ON p.id_centro = ce.id AND p.estado = 'En Almacén'
      GROUP BY ce.id, ce.codigo, ce.nombre, ce.capacidad_semanal
@@ -44,10 +44,10 @@ $inventario_centros = $conn->query(
 )->fetch_all(MYSQLI_ASSOC);
 
 // ── KPIs ─────────────────────────────────────────────────────────────────────
-$total_paquetes = (int)$conn->query("SELECT COUNT(*) c FROM paquetes")->fetch_assoc()['c'];
-$en_almacen     = (int)$conn->query("SELECT COALESCE(SUM(cantidad),0) c FROM paquetes WHERE estado='En Almacén'")->fetch_assoc()['c'];
-$en_ruta        = (int)$conn->query("SELECT COALESCE(SUM(cantidad),0) c FROM paquetes WHERE estado='En Ruta'")->fetch_assoc()['c'];
-$entregados     = (int)$conn->query("SELECT COALESCE(SUM(cantidad),0) c FROM paquetes WHERE estado='Entregado'")->fetch_assoc()['c'];
+$total_paquetes = (int)$conn->query("SELECT COALESCE(SUM(cantidad_paquetes),0) c FROM paquetes")->fetch_assoc()['c'];
+$en_almacen     = (int)$conn->query("SELECT COALESCE(SUM(cantidad_paquetes),0) c FROM paquetes WHERE estado='En Almacén'")->fetch_assoc()['c'];
+$en_ruta        = (int)$conn->query("SELECT COALESCE(SUM(cantidad_paquetes),0) c FROM paquetes WHERE estado='En Ruta'")->fetch_assoc()['c'];
+$entregados     = (int)$conn->query("SELECT COALESCE(SUM(cantidad_paquetes),0) c FROM paquetes WHERE estado='Entregado'")->fetch_assoc()['c'];
 
 // ── Paquetes recientes ────────────────────────────────────────────────────────
 $paquetes = $conn->query(
@@ -139,7 +139,7 @@ require_once __DIR__ . '/../../includes/head.php';
             </div>
 
             <!-- Inventario por centro de distribución -->
-            <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/10 overflow-hidden shadow-sm">
+            <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/10 overflow-hidden shadow-sm inventario-panel">
                 <div class="p-4 border-b border-surface-container bg-surface-container-low">
                     <h4 class="font-bold text-on-surface flex items-center gap-2">
                         <span class="material-symbols-outlined text-sm text-primary">warehouse</span>
@@ -184,10 +184,18 @@ require_once __DIR__ . '/../../includes/head.php';
                     </div>
                 </div>
 
-                <form method="POST" action="/actions/paquetes.php" class="space-y-4" id="formPaquete">
+                <form method="POST" action="/actions/paquetes.php" class="space-y-4 kpiform" id="formPaquete">
                     <input type="hidden" name="accion"  value="guardar">
                     <input type="hidden" name="rastreo" value="<?php echo htmlspecialchars($nuevo_rastreo); ?>">
                     <?php echo csrf_field(); ?>
+
+                    <!-- Tabs navigation (controls visibility of sections) -->
+                    <div id="tabsNav" class="mb-4 inline-flex gap-2" style="position:relative;">
+                        <button type="button" class="tab-btn px-4 py-2 text-sm font-semibold text-white/80" data-tab="recepcion">Recepción</button>
+                        <button type="button" class="tab-btn px-4 py-2 text-sm font-semibold text-white/60" data-tab="inventario">Inventario</button>
+                        <button type="button" class="tab-btn px-4 py-2 text-sm font-semibold text-white/60" data-tab="historial">Historial</button>
+                        <div id="tabUnderline" style="position:absolute; bottom:-6px; left:0; height:3px; background:#ffffff; border-radius:3px; width:0; transition:left .2s, width .2s;"></div>
+                    </div>
 
                     <!-- Cliente destinatario -->
                     <div class="space-y-1">
@@ -199,17 +207,15 @@ require_once __DIR__ . '/../../includes/head.php';
                             <input type="hidden" name="id_cliente" value="0">
                         <?php else: ?>
                             <select name="id_cliente" id="selectCliente" required onchange="onClienteChange()"
-                                class="w-full bg-white/10 border border-white/20 rounded-lg py-2 px-3 text-sm text-white appearance-none focus:ring-white/20">
-                                <option value="" disabled selected class="text-slate-800">Seleccione un cliente...</option>
+                                class="w-full bg-white text-[#0a3747] rounded-lg py-2 px-3 text-sm appearance-none" style="color:#0a3747; background-color:#ffffff;">
+                                <option value="" disabled selected>Seleccione un cliente...</option>
                                 <?php foreach ($clientes_arr as $c): ?>
-                                    <option value="<?php echo $c['id']; ?>"
-                                        data-zona="<?php echo htmlspecialchars($c['zona']); ?>"
-                                        data-dir="<?php echo htmlspecialchars($c['direccion'] ?? ''); ?>"
-                                        class="text-slate-800">
+                                    <option value="<?php echo $c['id']; ?>" data-zona="<?php echo htmlspecialchars($c['zona']); ?>" data-dir="<?php echo htmlspecialchars($c['direccion'] ?? ''); ?>">
                                         <?php echo htmlspecialchars($c['cliente']); ?> (<?php echo htmlspecialchars($c['zona']); ?>)
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <p id="clienteError" class="text-[11px] text-red-600 mt-1 hidden">Debe seleccionar un cliente destinatario.</p>
                         <?php endif; ?>
                     </div>
 
@@ -236,46 +242,37 @@ require_once __DIR__ . '/../../includes/head.php';
 
                     <!-- Remitente + Cantidad + Peso -->
                     <div class="grid grid-cols-3 gap-3">
-                        <div class="col-span-1 space-y-1">
-                            <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Cantidad *</label>
-                            <input name="cantidad" id="inputCantidad" required min="1" max="500" step="1"
-                                onchange="validarCantidad()"
-                                class="w-full bg-white/10 border border-white/20 rounded-lg py-2 px-3 text-sm placeholder:text-white/40"
-                                placeholder="1" type="number" value="1"/>
-                            <p id="cantidadError" class="text-[9px] text-red-300 hidden"></p>
+                                <div class="col-span-1 space-y-1">
+                                <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Cantidad *</label>
+                                <input name="cantidad_paquetes" id="inputCantidad" required min="1" max="500" step="1"
+                                    onchange="validarCantidad()"
+                                    class="w-full bg-white border rounded-lg py-2 px-3 text-sm" placeholder="1" type="number" value="1"/>
+                                <p id="cantidadError" class="text-[11px] text-red-600 mt-1 hidden"></p>
+                            </div>
+                            <div class="col-span-2 space-y-1">
+                                <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Remitente *</label>
+                                <input name="remitente" required
+                                    class="w-full bg-white/10 border border-white/20 rounded-lg py-2 px-3 text-sm placeholder:text-white/40"
+                                    placeholder="Nombre del remitente" type="text"/>
+                            </div>
                         </div>
-                        <div class="col-span-2 space-y-1">
-                            <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Remitente *</label>
-                            <input name="remitente" required
-                                class="w-full bg-white/10 border border-white/20 rounded-lg py-2 px-3 text-sm placeholder:text-white/40"
-                                placeholder="Nombre del remitente" type="text"/>
-                        </div>
-                    </div>
 
-                    <!-- Peso + Fecha + Servicio -->
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Peso (kg) *</label>
-                            <input name="peso" required step="0.01" min="0.01"
-                                class="w-full bg-white/10 border border-white/20 rounded-lg py-2 px-3 text-sm placeholder:text-white/40"
-                                placeholder="0.00" type="number"/>
+                        <!-- Fecha + Servicio -->
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="space-y-1">
+                                    <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Fecha Límite *</label>
+                                    <input name="fecha_limite" id="inputFechaLimite" required min="<?php echo date('Y-m-d'); ?>" class="w-full bg-white border rounded-lg py-2 px-3 text-sm" type="date"/>
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Servicio</label>
+                                    <select name="servicio" id="selectServicio" onchange="calcularFechaLimite()" class="w-full bg-white text-[#0a3747] rounded-lg py-2 px-3 text-sm appearance-none" style="color:#0a3747; background-color:#ffffff;">
+                                        <option value="ESTÁNDAR">Estándar (+3 días hábiles)</option>
+                                        <option value="EXPRESS">Express (+1 día hábil)</option>
+                                    </select>
+                                    <p id="servicioInfo" class="text-[11px] text-white/60">Se calcula automáticamente según el servicio; puede editar la fecha.</p>
+                                </div>
+                            <div></div>
                         </div>
-                        <div class="space-y-1">
-                            <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Fecha Límite *</label>
-                            <input name="fecha_limite" required min="<?php echo date('Y-m-d'); ?>"
-                                class="w-full bg-white/10 border border-white/20 rounded-lg py-2 px-3 text-sm text-white"
-                                type="date"/>
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[10px] font-bold uppercase tracking-widest opacity-80">Servicio</label>
-                            <select name="servicio"
-                                class="w-full bg-white/10 border border-white/20 rounded-lg py-2 px-3 text-sm text-white appearance-none">
-                                <option value="ESTÁNDAR" class="text-slate-800">Estándar</option>
-                                <option value="PRIORITY" class="text-slate-800">Priority</option>
-                                <option value="CRITICAL" class="text-slate-800">Crítico</option>
-                            </select>
-                        </div>
-                    </div>
 
                     <!-- Rastreo -->
                     <div class="space-y-1">
@@ -313,7 +310,6 @@ require_once __DIR__ . '/../../includes/head.php';
                         <th class="px-6 py-4">Destinatario / Zona</th>
                         <th class="px-6 py-4">Centro</th>
                         <th class="px-6 py-4">Cant.</th>
-                        <th class="px-6 py-4">Peso</th>
                         <th class="px-6 py-4">Fecha Límite</th>
                         <th class="px-6 py-4">Servicio</th>
                         <th class="px-6 py-4">Estado</th>
@@ -336,8 +332,15 @@ require_once __DIR__ . '/../../includes/head.php';
 
                         $fl = $row['fecha_limite'] ? date('d/m/Y', strtotime($row['fecha_limite'])) : '—';
                         $fl_class = '';
-                        if ($row['fecha_limite'] && strtotime($row['fecha_limite']) < strtotime('today') && $row['estado'] !== 'Entregado') {
-                            $fl_class = 'text-red-600 font-bold';
+                        if ($row['fecha_limite'] && $row['estado'] !== 'Entregado') {
+                            $dias_diff = (int) floor((strtotime($row['fecha_limite']) - strtotime('today')) / 86400);
+                            if ($dias_diff < 0) {
+                                $fl_class = 'text-red-600 font-bold';
+                            } elseif ($dias_diff === 0) {
+                                $fl_class = 'text-red-600 font-bold';
+                            } elseif ($dias_diff === 1) {
+                                $fl_class = 'text-amber-600 font-bold';
+                            }
                         }
                         $nombre = $row['nombre_cliente'] ?? htmlspecialchars($row['destinatario']);
                         $centro = $row['centro_codigo'] ?? '—';
@@ -352,8 +355,7 @@ require_once __DIR__ . '/../../includes/head.php';
                     <td class="px-6 py-4">
                         <span class="text-xs font-mono font-bold bg-primary-container text-on-primary-container px-2 py-0.5 rounded"><?php echo htmlspecialchars($centro); ?></span>
                     </td>
-                    <td class="px-6 py-4 text-sm font-bold text-on-surface"><?php echo htmlspecialchars($row['cantidad'] ?? 1); ?></td>
-                    <td class="px-6 py-4 text-sm text-on-surface-variant"><?php echo htmlspecialchars($row['peso']); ?> kg</td>
+                    <td class="px-6 py-4 text-sm font-bold text-on-surface"><?php echo htmlspecialchars($row['cantidad_paquetes'] ?? 1); ?></td>
                     <td class="px-6 py-4 text-sm <?php echo $fl_class; ?>"><?php echo $fl; ?></td>
                     <td class="px-6 py-4">
                         <span class="px-2 py-1 <?php echo $srv_class; ?> text-[10px] font-black rounded-full"><?php echo htmlspecialchars($row['servicio']); ?></span>
@@ -406,7 +408,9 @@ function onClienteChange() {
     const sel = document.getElementById('selectCliente');
     const opt = sel.options[sel.selectedIndex];
     const panel = document.getElementById('infoCliente');
-    if (!opt || !opt.value) { panel.classList.add('hidden'); zonaActual = null; return; }
+    const clienteErr = document.getElementById('clienteError');
+    if (!opt || !opt.value) { panel.classList.add('hidden'); zonaActual = null; clienteErr.classList.remove('hidden'); return; }
+    clienteErr.classList.add('hidden');
 
     zonaActual = opt.dataset.zona;
     const data = demandaZonas[zonaActual] || {};
@@ -417,32 +421,97 @@ function onClienteChange() {
     document.getElementById('infoZona').textContent         = zonaActual;
     document.getElementById('disponibleText').textContent   = `${disponible} / ${demanda} disponibles`;
     document.getElementById('disponibleBar').style.width    = (100 - pct) + '%';
-    document.getElementById('centroSugerido').textContent   =
-        `Centro sugerido: ${centroPorZona[zonaActual] || '—'} (menor distancia a ${zonaActual})`;
+    document.getElementById('centroSugerido').textContent   = `Centro sugerido: ${centroPorZona[zonaActual] || '—'} (menor distancia a ${zonaActual})`;
     panel.classList.remove('hidden');
 
+    // Default service and fecha
+    const selServ = document.getElementById('selectServicio');
+    if (selServ) selServ.value = 'ESTÁNDAR';
+    calcularFechaLimite();
     validarCantidad();
 }
 
 function validarCantidad() {
-    if (!zonaActual) return;
-    const data       = demandaZonas[zonaActual] || {};
-    const disponible = data.disponible ?? 0;
-    const cantidad   = parseInt(document.getElementById('inputCantidad').value) || 0;
-    const errEl      = document.getElementById('cantidadError');
-    const btn        = document.getElementById('btnRegistrar');
+    const sel = document.getElementById('selectCliente');
+    const btn = document.getElementById('btnRegistrar');
+    const errEl = document.getElementById('cantidadError');
+    const clienteErr = document.getElementById('clienteError');
+    const cantidad = parseInt(document.getElementById('inputCantidad').value) || 0;
 
-    if (cantidad > disponible) {
+    if (!sel || !sel.value) {
+        if (clienteErr) clienteErr.classList.remove('hidden');
+        if (errEl) errEl.classList.add('hidden');
+        if (btn) { btn.disabled = true; btn.classList.add('opacity-50'); }
+        return;
+    }
+    if (clienteErr) clienteErr.classList.add('hidden');
+
+    if (!zonaActual) { errEl.textContent = 'Zona no definida para el cliente.'; errEl.classList.remove('hidden'); if (btn) { btn.disabled = true; btn.classList.add('opacity-50'); } return; }
+    const data = demandaZonas[zonaActual] || {};
+    const disponible = data.disponible ?? 0;
+
+    if (cantidad < 1 || cantidad > 500) {
+        errEl.textContent = 'La cantidad debe estar entre 1 y 500.'; errEl.classList.remove('hidden'); if (btn) { btn.disabled = true; btn.classList.add('opacity-50'); }
+    } else if (cantidad > disponible) {
         errEl.textContent = `Excede la capacidad disponible (${disponible} paquetes en ${zonaActual}).`;
-        errEl.classList.remove('hidden');
-        btn.disabled = true;
-        btn.classList.add('opacity-50');
+        errEl.classList.remove('hidden'); if (btn) { btn.disabled = true; btn.classList.add('opacity-50'); }
     } else {
-        errEl.classList.add('hidden');
-        btn.disabled = false;
-        btn.classList.remove('opacity-50');
+        errEl.classList.add('hidden'); if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
     }
 }
+
+// Calcular fecha límite en días hábiles según servicio (Estándar=3, Express=1)
+function calcularFechaLimite() {
+    const servicio = document.getElementById('selectServicio')?.value || 'ESTÁNDAR';
+    const inputFecha = document.getElementById('inputFechaLimite');
+    if (!inputFecha) return;
+
+    let diasAgregar = servicio === 'EXPRESS' ? 1 : 3;
+
+    let fecha = new Date();
+    let diasAgregados = 0;
+    while (diasAgregados < diasAgregar) {
+        fecha.setDate(fecha.getDate() + 1);
+        const day = fecha.getDay(); if (day === 0 || day === 6) continue; diasAgregados++;
+    }
+    const y = fecha.getFullYear();
+    const m = String(fecha.getMonth() + 1).padStart(2, '0');
+    const d = String(fecha.getDate()).padStart(2, '0');
+    inputFecha.value = `${y}-${m}-${d}`;
+}
+
+// Tabs: move underline and show/hide sections
+function switchPackTab(tab) {
+    const recep = document.querySelector('.kpiform');
+    const tablaSec = document.querySelector('#tablaPaquetes')?.closest('section');
+    const invent = document.querySelector('.inventario-panel');
+    if (recep) recep.style.display = (tab === 'recepcion') ? '' : 'none';
+    if (invent) invent.style.display = (tab === 'inventario') ? '' : 'none';
+    if (tablaSec) tablaSec.style.display = (tab === 'historial') ? '' : 'none';
+    const nav = document.getElementById('tabsNav');
+    const btn = document.querySelector(`#tabsNav .tab-btn[data-tab="${tab}"]`);
+    const underline = document.getElementById('tabUnderline');
+    if (btn && underline && nav) {
+        const rBtn = btn.getBoundingClientRect(); const rNav = nav.getBoundingClientRect();
+        underline.style.left = (rBtn.left - rNav.left) + 'px'; underline.style.width = rBtn.width + 'px';
+        document.querySelectorAll('#tabsNav .tab-btn').forEach(b=>b.classList.remove('font-bold'));
+        btn.classList.add('font-bold');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('#tabsNav .tab-btn').forEach(b => b.addEventListener('click', () => switchPackTab(b.dataset.tab)));
+    // create helper classes for sections
+    const kpiform = document.querySelector('.kpiform'); if (kpiform) kpiform.style.display = '';
+    const invent = document.querySelector('.inventario-panel'); if (invent) invent.style.display = 'none';
+    const tablaSec = document.querySelector('#tablaPaquetes')?.closest('section'); if (tablaSec) tablaSec.style.display = 'none';
+    // init underline
+    switchPackTab('recepcion');
+    // bind inputs
+    document.getElementById('inputCantidad')?.addEventListener('input', validarCantidad);
+    document.getElementById('selectCliente')?.addEventListener('change', onClienteChange);
+    document.getElementById('selectServicio')?.addEventListener('change', calcularFechaLimite);
+});
 
 // Buscador en tabla
 document.getElementById('buscarPaquete').addEventListener('input', function() {

@@ -7,10 +7,10 @@ $ok = $_GET['ok'] ?? '';
 
 // Zonas con su demanda para mostrar disponibilidad
 $zonas_info = $conn->query(
-    "SELECT z.nombre, z.demanda_semanal,
-            COALESCE(SUM(p.cantidad), 0) as ocupado
+        "SELECT z.nombre, z.demanda_semanal,
+            COALESCE(SUM(p.cantidad_paquetes), 0) as ocupado
      FROM zonas z
-     LEFT JOIN paquetes p ON p.zona = z.nombre AND p.estado != 'Entregado'
+     LEFT JOIN paquetes p ON p.zona = z.nombre AND p.estado = 'En Almacén'
      GROUP BY z.id, z.nombre, z.demanda_semanal
      ORDER BY z.nombre"
 )->fetch_all(MYSQLI_ASSOC);
@@ -26,7 +26,7 @@ require_once __DIR__ . '/../../includes/head.php';
 
 <header class="h-16 flex items-center justify-between px-8 bg-white/80 backdrop-blur-md sticky top-0 z-40 border-b border-slate-100 shadow-sm">
     <nav class="flex items-center gap-2 text-xs font-medium text-on-surface-variant">
-        <a class="hover:text-primary" href="/dashboard.php">Dashboard</a>
+        <a class="hover:text-primary" href="/pages/dashboard.php">Dashboard</a>
         <span class="material-symbols-outlined text-sm">chevron_right</span>
         <a class="hover:text-primary" href="/views/clientes/index.php">Clientes</a>
         <span class="material-symbols-outlined text-sm">chevron_right</span>
