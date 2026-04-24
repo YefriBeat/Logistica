@@ -64,6 +64,7 @@ while($r = $q3->fetch_assoc()) {
 }
 
 $pageTitle = 'Dashboard Gerencial';
+$activePage = 'dashboard';
 require_once __DIR__ . '/../includes/head.php';
 ?>
 
